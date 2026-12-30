@@ -30,6 +30,7 @@ const db={collection:()=>({onSnapshot(next){next(snap());
  const again=async()=>{try{if(await fetchList()){docs=await unlock(key);next(snap())}}catch(e){console.warn("refresh",e.message)}};
  setInterval(()=>{if(!document.hidden)again()},120000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)again()})}})};
 const user={id:async()=>null,can:async()=>false,profiles:async()=>({})};
+window.DMAP_LOCAL=true;
 window.claude={use:async n=>{await opened;return n==="db"?db:n==="user"?user:null}};
 addEventListener("hashchange",()=>{if(clean(location.hash)&&clean(location.hash)!==key)location.reload()});
 }

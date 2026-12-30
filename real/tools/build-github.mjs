@@ -8,7 +8,7 @@ if(!fs.existsSync(kf)||process.argv.includes("--new-key"))fs.writeFileSync(kf,cr
 const key=Buffer.from(fs.readFileSync(kf,"utf8").trim(),"base64url");if(key.length!==32)throw Error("bad key file");
 
 const rows=fs.readFileSync(at("private","live-list.txt"),"utf8").split("\n").filter(l=>l.startsWith("{")).map(l=>JSON.parse(l));
-let n=0;const KEEP=["name","phone","contact","address","buys","days","note","lat","lng","area"];
+let n=0;const KEEP=["name","phone","contact","address","buys","days","note","lat","lng","area","hrs","rating","revs","site","gid","kind","gaddr","maybe","src"];
 const list=rows.map(r=>{const{no,name,rep,at,shops}=r.data,o={};
  for(const[id,s]of Object.entries(shops)){if(s.gone||!s.name)continue;o[id]=Object.fromEntries(KEEP.filter(k=>s[k]!==undefined&&s[k]!=="").map(k=>[k,s[k]]));n++}
  return{id:r.id,data:{no,name,rep,at,shops:o}}});
