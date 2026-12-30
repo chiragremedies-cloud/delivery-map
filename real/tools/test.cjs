@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path');const {chromium}=require(path.resolve(__dirname,'../../../brag-output/work/node_modules/playwright-core'));
 const out=process.argv[2],site=path.resolve(__dirname,'../site'),data=path.resolve(__dirname,'../data');
 const seed=Object.fromEntries(fs.readdirSync(data).filter(f=>/^\d\d\.json$/.test(f)).map(f=>['areas/'+f.slice(0,2),JSON.parse(fs.readFileSync(path.join(data,f),'utf8'))]));
-const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const CSP="default-src 'self';script-src 'self' 'unsafe-inline' blob:;style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;worker-src blob: 'self';connect-src 'self' blob: data:";
 const shim=fs.readFileSync(path.join(__dirname,'shim.js'),'utf8');
 async function ctx(b,opt){const c=await b.newContext(opt);await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname!=='dmap.test')return r.abort();

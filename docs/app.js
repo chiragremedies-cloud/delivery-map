@@ -10,7 +10,7 @@ const $=s=>document.querySelector(s),panel=$("#panel");
 let db,user,me=null,canWrite=true,areas=[],shops=[],byId=new Map(),ready=false,names={};
 let gone=[],sel=null,sure=false;
 let f={day:"All",area:"",buys:"",pin:"",find:""},view="list",cur=null,draft=null,undo=null,more=100,map=null,mapOK=false,draftPin=null,scroll=0;
-const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="style")e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null&&x!==false));return e};
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(v==null)continue;if(k==="style")e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null&&x!==false));return e};
 let sayT;const say=(t,{bad=false,stay=bad}={})=>{clearTimeout(sayT);const m=$("#msg");m.textContent=t;m.hidden=!t;m.className=bad?"bad":"";if(t&&!stay)sayT=setTimeout(()=>m.hidden=true,6000)};
 const btn=(text,id,go,cls="")=>{const b=el("button",{type:"button",textContent:text,id,className:cls});b.onclick=go;return b};
 const days=s=>Object.keys(DAYS).filter(d=>(s.days||[]).includes(d));
@@ -32,12 +32,12 @@ async function saveMany(list,patch){const by={};for(const s of list)(by[s.home]|
 
 /* ---- filters and pins ---- */
 const twin=s=>s.maybe&&byId.get(s.maybe);
-const hit=(s,skipDay)=>(skipDay||f.day==="All"||(f.day==="Not"?!days(s).length:days(s).includes(f.day)))&&(!f.area||s.area===f.area)&&(!f.buys||(f.buys==="file"?s.src==="file":f.buys==="twin"?!!twin(s):s.buys===f.buys))&&(!f.pin||(f.pin==="yes")===placed(s))&&f.find.toLowerCase().split(/\s+/).every(w=>(s.name+" "+(s.address||"")+" "+(s.phone||"")).toLowerCase().includes(w));
-const shown=()=>shops.filter(s=>hit(s));
-function pinLook(s){const d=days(s);if(f.day in DAYS)return[f.day,DAYS[f.day]];return d.length===1?[d[0],DAYS[d[0]]]:d.length?[d.length+"d",MANY]:["?",NONE]}
+const hit=(s,skipDay)=>(skipDay||f.day==="All"||(f.day==="Not"?!days(s).length:days(s).includes(f.day)))&&(!f.area||s.area===f.area)&&(!f.buys||(f.buys==="file"?s.src==="file":f.buys==="twin"?!!twin(s):s.buys===f.buys))&&(!f.pin||(f.pin==="yes")===placed(s))&&Extra.match(s,Extra.read(f.find));
+const shown=()=>{const l=shops.filter(s=>hit(s)),n=Extra.read(f.find).near;return n?l.sort((a,b)=>Extra.metres(a,n)-Extra.metres(b,n)):l};
+function pinLook(s){const d=days(s);if(f.day in DAYS)return[f.day,DAYS[f.day]];return d.length===1?[d[0],DAYS[d[0]]]:d.length?[d.length+"d",MANY]:["",(Extra.LOOK[s.buys]||Extra.LOOK.no)[0]]}
 function drawPins(){if(!mapOK)return;
- Plan.draw(map,view);const list=view==="place"||Plan.owns(view)?[]:shown().filter(placed);if(view==="shop"&&cur&&placed(cur)&&!list.includes(cur))list.push(cur);
- map.getSource("shops").setData({type:"FeatureCollection",features:list.map(s=>{const[t,c]=pinLook(s);return{type:"Feature",geometry:{type:"Point",coordinates:[s.lng,s.lat]},properties:{id:s.id,t,c,on:view==="shop"&&s===cur?1:0}}})});
+ Plan.draw(map,view);const list=view==="place"||Plan.owns(view)?[]:shown().filter(placed);if(view==="shop"&&cur&&placed(cur)&&!list.includes(cur))list.push(cur);Extra.drawTowers(map,list,view==="list");Extra.legend();
+ map.getSource("shops").setData({type:"FeatureCollection",features:list.map(s=>{const[t,c]=pinLook(s);return{type:"Feature",geometry:{type:"Point",coordinates:[s.lng,s.lat]},properties:{id:s.id,t,c,on:(view==="shop"&&s===cur)||(sel&&sel.has(s.id))?1:0}}})});
  if(draftPin){draftPin.remove();draftPin=null}
  if(view==="place"&&placed(draft)){draftPin=new maplibregl.Marker({color:"#b3244f",draggable:true}).setLngLat([draft.lng,draft.lat]).addTo(map);draftPin.on("dragend",()=>{const p=draftPin.getLngLat();put(p.lat,p.lng)||drawPins()})}}
 const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -48,12 +48,12 @@ async function startMap(){try{map=await DMap.make("map");
   map.on("styleimagemissing",e=>{if(!map.hasImage(e.id))map.addImage(e.id,{width:1,height:1,data:new Uint8Array(4)})});
   map.on("load",()=>{const src={type:"geojson",data:{type:"FeatureCollection",features:[]},cluster:true,clusterRadius:36,clusterMaxZoom:13};map.addSource("shops",src);
    const font=["Noto Sans Regular"],alone=["!",["has","point_count"]];
-   map.addLayer({id:"many",type:"circle",source:"shops",filter:["has","point_count"],paint:{"circle-color":"#fff","circle-stroke-color":"#005a49","circle-stroke-width":3,"circle-radius":["step",["get","point_count"],17,10,20,50,25]}});
-   map.addLayer({id:"many-n",type:"symbol",source:"shops",filter:["has","point_count"],layout:{"text-field":["to-string",["get","point_count"]],"text-font":font,"text-size":15,"text-allow-overlap":true},paint:{"text-color":"#005a49","text-halo-color":"#005a49","text-halo-width":.4}});
-   map.addLayer({id:"one",type:"circle",source:"shops",filter:alone,paint:{"circle-color":["get","c"],"circle-stroke-color":["case",["==",["get","on"],1],"#14231d","#fff"],"circle-stroke-width":["case",["==",["get","on"],1],4,2],"circle-radius":["case",["==",["get","on"],1],20,17]}});
+   map.addLayer({id:"many",type:"circle",source:"shops",filter:["has","point_count"],paint:{"circle-color":"#006b54","circle-stroke-color":"#00936b","circle-stroke-opacity":.28,"circle-stroke-width":7,"circle-radius":["step",["get","point_count"],14,10,18,50,23,200,30]}});
+   map.addLayer({id:"many-n",type:"symbol",source:"shops",filter:["has","point_count"],layout:{"text-field":["to-string",["get","point_count"]],"text-font":font,"text-size":15,"text-allow-overlap":true},paint:{"text-color":"#fff","text-halo-color":"#fff","text-halo-width":.4}});
+   map.addLayer({id:"one",type:"circle",source:"shops",filter:alone,paint:{"circle-color":["get","c"],"circle-stroke-color":["case",["==",["get","on"],1],"#14231d","#fff"],"circle-stroke-width":["case",["==",["get","on"],1],4,2],"circle-radius":["case",["==",["get","t"],""],["case",["==",["get","on"],1],12,8],["==",["get","on"],1],19,16]}});
    map.addLayer({id:"one-t",type:"symbol",source:"shops",filter:alone,layout:{"text-field":["get","t"],"text-font":font,"text-size":13,"text-allow-overlap":true},paint:{"text-color":"#fff","text-halo-color":"#fff","text-halo-width":.3}});
-   mapOK=true;Plan.layers(map,font);if(DApp.here)map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),"top-right");drawPins();if(ready&&view==="list")fit();if(Plan.owns(view))Plan.zoom();if(view==="place")toPlaceStart()});
-  map.on("click",async e=>{if(view==="place")return put(e.lngLat.lat,e.lngLat.lng);if(!mapOK||Plan.click(map,e.point,view))return;const r=8,p=e.point,h=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:["one","many"]})[0];if(!h)return;
+   mapOK=true;Extra.layers(map);Plan.layers(map,font);Extra.paintMap();if(DApp.here)map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),"top-right");drawPins();if(ready&&view==="list")fit();if(Plan.owns(view))Plan.zoom();if(view==="place")toPlaceStart()});
+  map.on("click",async e=>{if(view==="place")return put(e.lngLat.lat,e.lngLat.lng);if(!mapOK||Plan.click(map,e.point,view)||Extra.tapTower(map,e.point))return;const r=11,p=e.point,h=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:["one","many"]})[0];if(!h)return;
    if(h.layer.id==="many"){const z=await map.getSource("shops").getClusterExpansionZoom(h.properties.cluster_id);map.easeTo({center:h.geometry.coordinates,zoom:Math.max(z,map.getZoom()+1),animate:!still})}
    else{const s=byId.get(h.properties.id);if(s)sel?flip(s):open(s)}});
   for(const l of["one","many"]){map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="")}
@@ -61,7 +61,7 @@ async function startMap(){try{map=await DMap.make("map");
 
 /* ---- screens ---- */
 function render(focus){const y=panel.scrollTop;panel.replaceChildren(...({list:listView,shop:shopView,edit:editView,place:placeView,over:overView,gone:goneView,bulk:bulkView,...Plan.views}[view])().filter(x=>x!=null&&x!==false));panel.scrollTop=focus===undefined?y:0;if(focus){const h=panel.querySelector(focus);h&&h.focus({preventScroll:true})}drawPins()}
-function go(v,focus="h2"){if(view==="list")scroll=panel.scrollTop;view=v;render(focus)}
+function go(v,focus="h2"){if(Extra.drawing())Extra.stopInk();if(view==="list")scroll=panel.scrollTop;view=v;render(focus)}
 function flip(s){sel.has(s.id)?sel.delete(s.id):sel.add(s.id);sure=false;render()}
 function open(s){cur=s;draft=null;undo=null;say("");go("shop");if(placed(s)&&map)fly(s.lng,s.lat,Math.max(map.getZoom(),15))}
 function toList(){cur=draft=null;say("");view="list";render(null);panel.scrollTop=scroll}
@@ -70,23 +70,27 @@ function listView(){
  const chips=el("div",{id:"days",role:"group","aria-label":"Delivery day"});
  for(const d of["All",...Object.keys(DAYS),"Not"]){const b=btn(d==="Not"?"None":d,"d-"+d,()=>{f.day=d;more=100;render();fit();$("#d-"+d).focus()});b.style.cssText=DAYS[d]?"--c:"+DAYS[d]:d==="Not"?"--c:"+NONE:"";b.setAttribute("aria-pressed",d===f.day);b.setAttribute("aria-label",FULL[d]);chips.append(b)}
  const count=el("p",{className:"soft",role:"status"}),ul=el("ul");
+ const understood=el("p",{id:"understood"}),say2=()=>{const q=Extra.read(f.find);understood.textContent=q.says.length?"Showing shops: "+q.says.join(", ")+(q.words.length?", with “"+q.words.join(" ")+"”":""):"";understood.hidden=!q.says.length};refill=()=>{fill();drawPins();fit()};
  const fill=()=>{const l=shown(),p=l.filter(placed).length;count.textContent=l.length+(l.length===1?" shop":" shops")+", "+p+" on the map";
-  ul.replaceChildren(...l.slice(0,more).map(s=>{const[t,c]=pinLook(s),b=el("button",{type:"button"},el("i",{className:"tag",style:"font-style:normal;--c:"+c,textContent:t}),el("span",{},s.name,el("small",{textContent:(s.address||areaOf(s)?.name||"")+(placed(s)?"":" (not on the map yet)")})));if(sel){b.setAttribute("aria-pressed",sel.has(s.id));b.prepend(el("i",{className:"tick",textContent:sel.has(s.id)?"✓":""}))}b.onclick=()=>sel?flip(s):open(s);return el("li",{},b)}));
+  ul.replaceChildren(...l.slice(0,more).map(s=>{const[t,c]=pinLook(s),b=el("button",{type:"button"},el("i",{className:t?"tag":"tag dot",style:"--c:"+c,textContent:t}),el("span",{},s.name,el("small",{textContent:(s.address||areaOf(s)?.name||"")+(placed(s)?"":" (not on the map yet)")})));if(sel){b.setAttribute("aria-pressed",sel.has(s.id));b.prepend(el("i",{className:"tick",textContent:sel.has(s.id)?"✓":""}))}b.onclick=()=>sel?flip(s):open(s);if(sel||!canWrite)return el("li",{},b);const x=el("button",{type:"button",className:"x","aria-label":"Remove "+s.name,title:"Remove "+s.name},Extra.icon("bin"));x.onclick=()=>removeOne(s,x);return el("li",{className:"shop"},b,x)}));say2()
   if(l.length>more)ul.append(el("li",{},btn("Show "+Math.min(100,l.length-more)+" more","more",()=>{more+=100;fill()},"wide")));
   if(!l.length)ul.append(el("li",{className:"soft",style:"padding:14px 4px",textContent:shops.length?"No shops match. Change the choices above.":"No shops have been added yet."}))};
- const q=el("input",{type:"search",id:"find",placeholder:"Find a shop, address or phone",value:f.find,"aria-label":"Find a shop, address or phone"});let t;q.oninput=()=>{f.find=q.value.trim();more=100;clearTimeout(t);t=setTimeout(()=>{fill();drawPins()},120)};
- let u=null;if(undo){const x=undo;u=el("div",{className:"row undo",role:"status"},el("p",{textContent:(x.length===1?x[0].name:x.length+" shops")+" removed."}),btn("Undo","undo",async()=>{undo=null;await saveMany(x,()=>({gone:false}));render()}))}
+ const q=el("input",{type:"search",id:"find",placeholder:"Try: open now near palasia",value:f.find,"aria-label":"Find a shop, address or phone"});let t;q.oninput=()=>{f.find=q.value.trim();more=100;clearTimeout(t);t=setTimeout(()=>{fill();drawPins();if(Extra.read(f.find).near)fit()},120)};
+ let u=null;if(undo){const x=undo;u=el("div",{className:"row undo",id:"undobar",role:"status"},el("p",{textContent:(x.length===1?x[0].name:x.length+" shops")+" removed."}),btn("Undo","undo",async()=>{undo=null;await saveMany(x,()=>({gone:false}));render()}))}
  fill();
  const picked=sel&&[...sel].map(i=>byId.get(i)).filter(Boolean),bar=sel?el("div",{className:"card",id:"selbar"},el("b",{role:"status",textContent:picked.length+(picked.length===1?" shop":" shops")+" selected"}),
    sure?el("div",{},el("p",{textContent:"Remove "+picked.length+" shops from the map? You can bring them back from Overview, Removed shops."}),el("div",{className:"row"},btn("Keep them","s-no",()=>{sure=false;render()}),btn("Remove "+picked.length,"s-yes",removePicked,"danger"))):
    el("div",{className:"grid"},btn("Select all "+shown().length,"s-all",()=>{for(const s of shown())sel.add(s.id);render()}),btn("Finish","s-end",()=>{sel=null;sure=false;render()}),
     btn("Add to route","s-route",()=>{const l=picked;sel=null;Plan.add(l)}),canWrite&&btn("Set days","s-days",()=>{draft={bulk:picked.map(s=>s.id),days:[]};go("bulk")}),canWrite&&btn("Remove","s-del",()=>{if(picked.length>1){sure=true;render()}else removePicked()},"danger"))):null;
  if(bar&&!picked.length)for(const i of["s-route","s-days","s-del"]){const b=bar.querySelector("#"+i);if(b)b.disabled=true}
- return[el("div",{className:"head"},el("h1",{textContent:"Delivery map"}),el("claude-share")),u,
-  sel?bar:el("div",{className:"row nav"},btn("Plan routes","plan",()=>Plan.open(),"main"),btn("Select shops","sel",()=>{undo=null;sel=new Set();render()}),btn("Overview","over",()=>go("over"))),chips,q,
-  el("div",{className:"two"},pick("p-area","Area",[["","All areas"],...areas.map(a=>[a.id,a.no+". "+a.name])],f.area,v=>f.area=v),pick("p-buys","Which shops",[["","All shops"],["yes","Buys"],["maybe","Maybe buying"],["no","No bill yet"],["file","From the pharmacies file"],["twin","May be a double"]],f.buys,v=>f.buys=v),
-   pick("p-pin","On the map or not",[["","Pin or no pin"],["yes","On the map"],["no","Not on the map yet"]],f.pin,v=>f.pin=v),canWrite&&btn("Add a shop","add",()=>{cur=null;undo=null;draft={isNew:true,name:"",phone:"",contact:"",address:"",note:"",buys:"no",area:f.area||areas[0]?.id};go("edit")},"main")),
+ const TRY=["open now","top rated no bill","buys no days","no pin","open late","open sunday"],tips=el("div",{id:"tips",role:"group","aria-label":"Quick searches"},...TRY.map((x,i)=>{const b=btn(x[0].toUpperCase()+x.slice(1),"tip-"+i,()=>{f.find=f.find===x?"":x;more=100;render();fit();$("#tip-"+i).focus({preventScroll:true})});b.setAttribute("aria-pressed",f.find===x);return b}));
+ return[el("div",{className:"top"},el("div",{className:"head"},el("h1",{textContent:"Delivery map"}),canWrite&&btn("+ Add shop","add",()=>{cur=null;undo=null;draft={isNew:true,name:"",phone:"",contact:"",address:"",note:"",buys:"no",area:f.area||areas[0]?.id};go("edit")},"main"),el("claude-share")),
+  sel?bar:el("div",{className:"row nav"},btn("Plan routes","plan",()=>Plan.open(),"main"),btn("Select shops","sel",()=>{undo=null;sel=new Set();render()}),btn("Overview","over",()=>go("over"))),q),u,tips,understood,chips,
+  el("div",{className:"two three"},pick("p-area","Area",[["","All areas"],...areas.map(a=>[a.id,a.no+". "+a.name])],f.area,v=>f.area=v),pick("p-buys","Which shops",[["","All shops"],["yes","Buys"],["maybe","Maybe buying"],["no","No bill yet"],["file","From the pharmacies file"],["twin","May be a double"]],f.buys,v=>f.buys=v),
+   pick("p-pin","On the map or not",[["","Pin or no pin"],["yes","On the map"],["no","Not on the map yet"]],f.pin,v=>f.pin=v)),
   count,ul]}
+let refill=()=>{};
+async function removeOne(s,b){b.disabled=true;undo=null;if(await saveMany([s],()=>({gone:true}))){undo=[s];cur=null;if(view==="list")render();else toList();$("#undo")?.focus({preventScroll:true})}else b.disabled=false}
 async function removePicked(){const l=[...sel].map(i=>byId.get(i)).filter(Boolean);sel=null;sure=false;undo=null;if(!l.length)return render();say("Removing…",{stay:true});if(await saveMany(l,()=>({gone:true}))){say("");undo=l}render(null)}
 function bulkView(){const l=draft.bulk.map(i=>byId.get(i)).filter(Boolean),d=draft;const set=el("div",{id:"days",className:"set",role:"group","aria-label":"Delivery days"});
  for(const k of Object.keys(DAYS)){const b=btn(k,"b-"+k,()=>{d.days=d.days.includes(k)?d.days.filter(x=>x!==k):[...d.days,k];render();$("#b-"+k).focus()});b.style.cssText="--c:"+DAYS[k];b.setAttribute("aria-pressed",d.days.includes(k));b.setAttribute("aria-label",FULL[k]);set.append(b)}
@@ -95,10 +99,10 @@ function bulkView(){const l=draft.bulk.map(i=>byId.get(i)).filter(Boolean),d=dra
 function overView(){const n=(l,t)=>l.filter(t).length,pc=(a,b)=>b?Math.round(a/b*100):0,p=n(shops,placed),d=n(shops,s=>days(s).length),tw=n(shops,twin);
  const bar=(t,a,b)=>el("div",{className:"meter"},el("p",{},el("b",{textContent:a+" of "+b+" "}),t),el("div",{role:"img","aria-label":pc(a,b)+" percent"},el("i",{style:"width:"+pc(a,b)+"%"})));
  const filter=o=>{f={day:"All",area:"",buys:"",pin:"",find:"",...o};more=100;scroll=0;toList();fit()};
- return[btn("All shops","back",toList),el("h2",{tabIndex:-1,textContent:"Overview"}),bar("shops are on the map",p,shops.length),bar("shops have delivery days",d,shops.length),
+ return[btn("All shops","back",toList),el("h2",{tabIndex:-1,textContent:"Overview"}),canWrite?null:el("p",{className:"card",textContent:"This page only shows the shop list. Shops are added, changed and removed in the Claude map."}),el("div",{className:"nums"},...[["","All shops"],["yes","Buy from us"],["maybe","Maybe buying"],["no","No bill yet"]].map(([k,t])=>{const b=el("button",{type:"button",id:"n-"+(k||"all"),style:"--c:"+(Extra.LOOK[k]?.[0]||"var(--ink)")},el("b",{textContent:n(shops,s=>!k||s.buys===k).toLocaleString("en-IN")}),t);b.onclick=()=>filter({buys:k});return b})),bar("shops are on the map",p,shops.length),bar("shops have delivery days",d,shops.length),
   tw?btn("Check possible doubles ("+tw+")","twins",()=>filter({buys:"twin"}),"wide"):null,canWrite&&btn("Save shop spots from a delivery report","report",()=>Plan.report(),"wide"),gone.length&&canWrite?btn("Removed shops ("+gone.length+")","goners",()=>{more=100;go("gone")},"wide"):null,
   el("h3",{textContent:"By area"}),el("p",{className:"soft",textContent:"Tap an area to see its shops that still need a pin."}),
-  el("ul",{},...areas.map(a=>{const l=shops.filter(s=>s.area===a.id),q=n(l,placed),b=el("button",{type:"button"},el("span",{},a.no+". "+a.name,el("small",{textContent:l.length+" shops, "+q+" on the map, "+n(l,s=>days(s).length)+" with days"})));b.onclick=()=>filter({area:a.id,pin:q<l.length?"no":""});return el("li",{},b)}))]}
+  el("ul",{},...areas.map(a=>{const l=shops.filter(s=>s.area===a.id),q=n(l,placed),b=el("button",{type:"button"},el("span",{},a.no+". "+a.name,el("small",{textContent:l.length+" shops, "+q+" on the map, "+n(l,s=>days(s).length)+" with days"}),el("i",{className:"strip"},...["yes","maybe","no"].map(k=>el("i",{style:"width:"+pc(n(l,s=>s.buys===k),l.length)+"%;background:"+Extra.LOOK[k][0]})))));b.onclick=()=>filter({area:a.id,pin:q<l.length?"no":""});return el("li",{},b)}))]}
 function goneView(){const l=gone.slice(0,more);return[btn("Overview","back",()=>go("over")),el("h2",{tabIndex:-1,textContent:"Removed shops"}),el("p",{className:"soft",textContent:gone.length?"Bring a shop back if it was removed by mistake.":"Nothing here."}),
  el("ul",{},...l.map(s=>{const b=btn("Bring back","g-"+s.id,async()=>{b.disabled=true;if(await save(s,{gone:false}))say(s.name+" is back.");else b.disabled=false});b.setAttribute("aria-label","Bring back "+s.name);return el("li",{className:"line"},el("span",{},s.name,el("small",{textContent:s.address||areaOf(s)?.name||""})),b)})),gone.length>more?btn("Show more","more",()=>{more+=100;render()},"wide"):null]}
 async function join(s,t){const o={};for(const k of["hrs","rating","revs","site","gid","kind"])if(s[k]&&!t[k])o[k]=s[k];if(!placed(t)&&placed(s)){o.lat=s.lat;o.lng=s.lng}if(s.address&&!t.gaddr)o.gaddr=s.address;if(s.phone&&!/\d{6}/.test(t.phone||""))o.phone=s.phone;
@@ -124,8 +128,11 @@ function shopView(){const s=cur,d=days(s),a=areaOf(s);
   placed(s)?el("a",{className:"btn main wide",id:"dir",target:"_blank",rel:"noopener noreferrer",href:google(s),textContent:"Directions in Google Maps"}):canWrite?btn("Put on the map","place",place,"main wide"):el("p",{textContent:"Not on the map yet."}),
   btn("Add to route","toroute",()=>Plan.add([s]),"wide"),!placed(s)&&Plan.spotButton(s),
   nx&&btn("Next shop without a pin","next",()=>open(nx),"wide"),
-  canWrite&&el("div",{className:"row"},btn("Edit details","edit",()=>{draft={...s};go("edit")}),placed(s)&&btn("Move pin","move",place),btn("Remove","del",async()=>{const x=s;if(await save(x,{gone:true})){undo=[x];toList()}})),
+  canWrite&&el("div",{className:"row"},btn("Edit details","edit",()=>{draft={...s};go("edit")}),placed(s)&&btn("Move pin","move",place),null),
+  canWrite&&(b=>{b.prepend(Extra.icon("bin"));b.onclick=()=>removeOne(s,b);return b})(btn("Remove this shop","del",null,"danger wide")),
+  ...closeBy(s),
   s.by?el("p",{className:"soft",style:"margin-top:12px",textContent:"Last changed by "+(names[s.by]||"a colleague")+", "+new Date(s.when).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}):null]}
+function closeBy(s){if(!placed(s))return[];const l=Extra.near(s);if(!l.length)return[];return[el("h3",{textContent:"Closest shops"}),el("ul",{id:"close"},...l.map(({s:x,m})=>{const b=el("button",{type:"button"},el("i",{className:"tag dot",style:"--c:"+(Extra.LOOK[x.buys]||Extra.LOOK.no)[0]}),el("span",{},x.name,el("small",{textContent:(m<950?Math.max(10,Math.round(m/10)*10)+" m":(m/1000).toFixed(1)+" km")+" away, "+(BUYS[x.buys]||BUYS.no)})));b.onclick=()=>open(x);return el("li",{},b)})),btn("Add this and these "+l.length+" to the route","close-add",()=>Plan.add([s,...l.map(x=>x.s)]),"wide")]}
 function editView(){const d=draft;
  const inp=(k,t,max,type="text")=>{const i=el("input",{id:"f-"+k,type,value:d[k]||"",maxLength:max,autocomplete:"off"});i.oninput=()=>d[k]=i.value;return[el("label",{htmlFor:"f-"+k,textContent:t}),i]};
  const sel=(k,t,o)=>{const i=el("select",{id:"f-"+k},...o.map(([v,x])=>el("option",{value:v,textContent:x})));i.value=d[k]||o[0]?.[0];i.onchange=()=>d[k]=i.value;return[el("label",{htmlFor:"f-"+k,textContent:t}),i]};
@@ -164,7 +171,7 @@ function take(docs){areas=docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.no-
  else if(["shop","over","gone"].includes(view)){const a=document.activeElement?.id;render();a&&document.getElementById(a)?.focus({preventScroll:true})}else drawPins();
  who()}
 let asked="";async function who(){const ids=[...new Set(shops.map(s=>s.by).filter(Boolean))],k=ids.sort().join();if(!k||k===asked||!user)return;asked=k;const p=await user.profiles(ids);for(const i of ids)if(p[i]?.name)names[i]=p[i].name;if(view==="shop")render()}
-window.DApp={el,btn,say,go,render,fly,out,clock,hoursOn,hoursText,google,wa,areas:()=>areas,shops:()=>shops,get:i=>byId.get(i),db:()=>db,canWrite:()=>canWrite,view:()=>view,map:()=>mapOK?map:null,placed,areaOf,days,DAYS,FULL,toList,saveMany,still,here:!!window.DMAP_LOCAL&&!!navigator.geolocation,
+window.DApp={shown,home(){if(view!=="list"){cur=draft=null;view="list"}render(null)},choose(l){undo=null;sel=sel||new Set();for(const s of l)sel.add(s.id);sure=false;view="list";document.body.classList.remove("tall");render(null)},refind(){if(view==="list")refill()},el,btn,say,go,render,fly,out,clock,hoursOn,hoursText,google,wa,areas:()=>areas,shops:()=>shops,get:i=>byId.get(i),db:()=>db,canWrite:()=>canWrite,view:()=>view,map:()=>mapOK?map:null,placed,areaOf,days,DAYS,FULL,toList,saveMany,still,here:!!window.DMAP_LOCAL&&!!navigator.geolocation,
  placeStart(p){draft={start:true,lat:p?.lat,lng:p?.lng,find:"",paste:""};cur=null;go("place");toPlaceStart()}};
 let mapStarted=false;const mapOnce=()=>{if(!mapStarted){mapStarted=true;requestAnimationFrame(()=>setTimeout(startMap,0))}};
 const NOACCESS="You can open this page but not see the shops. Ask the owner to give you Contributor access.";

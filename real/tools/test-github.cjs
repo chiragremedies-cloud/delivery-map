@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path');const {chromium}=require(path.resolve(__dirname,'../../../brag-output/work/node_modules/playwright-core'));
 const out=process.argv[2],live=process.argv[3]==='live',top=path.resolve(__dirname,'../..'),docs=path.join(top,'docs');
 const U=live?'https://chiragremedies-cloud.github.io/delivery-map/':'https://dmap.test/delivery-map/',key=fs.readFileSync(path.join(top,'private/key.txt'),'utf8').trim();
-const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const list=fs.readFileSync(path.join(top,'private/live-list.txt'),'utf8').split('\n').filter(l=>l[0]==='{').flatMap(l=>Object.values(JSON.parse(l).data.shops)).filter(s=>!s.gone&&s.name),WANT=`${list.length} shops, ${list.filter(s=>s.lat).length} on`;
 const r=[],ok=(n,c)=>r.push((c?'ok   ':'FAIL ')+n),bad=[],hosts=new Set();
 async function ctx(b,viewport){const c=await b.newContext({viewport,hasTouch:viewport.width<500});c.on('request',q=>{const u=new URL(q.url());if(/^http/.test(u.protocol))hosts.add(u.host);if(q.url().includes(key))bad.push('key sent in a request')});
