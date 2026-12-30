@@ -3,3 +3,6 @@ real/data/
 # Sample and its build files, not the real map
 source/
 Delivery map (sample).html
+
+# Current list from the live map, and the staff link with its key: never upload
+private/

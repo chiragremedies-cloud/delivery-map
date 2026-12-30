@@ -1,12 +1,10 @@
 # Chirag Remedies delivery map
 
-## [Open the live map](https://claude.ai/artifact/9FHHF87mp9BwS2sggfCn51)
+## [Open the map](https://chiragremedies-cloud.github.io/delivery-map/)
 
-Chemists by delivery day, with pins and directions. Changes are saved for the whole team.
+For staff: chemists by delivery day, with pins and directions. Open it with the staff link.
 
-- Sign in with your Claude team account. You must first be added to the map as a **Contributor**.
-- Please don't share shop details outside the team.
-
-This repository holds the map's code only. Shop names, phone numbers and addresses are not stored here.
+- The page is view only and shows the list as it was when last published.
+- `docs/shops.bin` holds the shop list, locked with AES-256. The key is only in the staff link and is not stored here.
 
 Map data © OpenStreetMap contributors, via OpenMapTiles and OpenFreeMap.

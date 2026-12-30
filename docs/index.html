@@ -1,25 +1,21 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="2;url=https://claude.ai/artifact/9FHHF87mp9BwS2sggfCn51">
 <title>Chirag Remedies delivery map</title>
-<style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.5 system-ui,sans-serif;background:#f4f7f5;color:#17322a}
-main{padding:24px;max-width:26rem;text-align:center}
-h1{font-size:1.6rem;line-height:1.25;margin:0 0 .5rem}
-a{display:block;margin:1.5rem 0;padding:14px 20px;border-radius:10px;background:#0f5c46;color:#fff;font-weight:600;text-decoration:none}
-a:focus-visible{outline:3px solid #b3244f;outline-offset:3px}
-</style>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<main>
-<h1>Chirag Remedies delivery map</h1>
-<p>Opening the live map…</p>
-<a href="https://claude.ai/artifact/9FHHF87mp9BwS2sggfCn51">Open the live map</a>
-<p>For staff. Sign in with your Claude team account.</p>
-</main>
+<main id="panel"><h1>Delivery map</h1><p class="soft" id="wait">Opening the shop list…</p></main>
+<div id="mapbox"><div id="map"></div><div id="msg" role="status" hidden></div></div>
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/fflate.js"></script>
+<script src="map.js"></script>
+<script src="github.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
