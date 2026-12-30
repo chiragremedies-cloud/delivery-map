@@ -1,0 +1,5 @@
+# Shop names, phone numbers and addresses: never upload
+real/data/
+# Sample and its build files, not the real map
+source/
+Delivery map (sample).html
