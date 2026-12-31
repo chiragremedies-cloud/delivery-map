@@ -75,7 +75,7 @@ li .x{width:46px;flex:none;color:var(--red);justify-content:center;padding:0;bor
 li button[aria-pressed=true]{background:var(--tint)}li button[aria-pressed=true] .tick{background:var(--green);border-color:var(--green);color:var(--on)}
 .meter{margin:14px 0}.meter>div{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--green);border-radius:6px}
 .nums{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin:10px 0 18px}
-.nums button{display:block;text-align:left;border:0;border-top:4px solid var(--c);border-radius:0;background:none;color:var(--soft);font-weight:400;padding:8px 2px 12px}.nums button:hover{background:var(--tint)}
+.nums button,.nums .n{display:block;text-align:left;border:0;border-top:4px solid var(--c);border-radius:0;background:none;color:var(--soft);font-weight:400;padding:8px 2px 12px}.nums button:hover{background:var(--tint)}
 .nums b{display:block;font:600 40px/1 Jost,"Segoe UI",sans-serif;color:var(--ink)}
 .strip{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;background:var(--line)}.strip i{display:block}
 .line{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:7px 0}.line>span{flex:1}.line button{width:auto;flex:none;border:1px solid var(--edge);border-radius:8px;background:var(--lift);color:var(--green);padding:6px 12px}
@@ -88,6 +88,13 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 #player .row{align-items:center}#p-play{flex:0 0 132px}
 #p-now{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}#p-now b{font:600 22px/1.2 Jost,sans-serif;width:100%}#p-now span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:6px}
 #near button,#close button{min-height:44px;padding:7px 4px}
+
+li .del{width:auto;flex:none;align-self:center;border:1px solid var(--red);border-radius:8px;color:var(--red);padding:6px 12px;margin:6px 0}
+li button[aria-current=true]{background:var(--tint)}
+#day-pick button[aria-pressed=true]{background:var(--green);color:var(--on)}
+#r-begin .main{margin-top:0;margin-bottom:8px;min-height:52px}
+
+#day a{color:var(--green)}
 
 /* on the map */
 #tools{position:absolute;left:12px;top:12px;display:flex;border-radius:8px;overflow:hidden;box-shadow:var(--shade);z-index:4}
